@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Predictor de CO2</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar" aria-label="Encabezado">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">CO2</span>
+          <span>Emissions Lab</span>
+        </div>
+        <span class="status-pill">Modelo listo</span>
+      </header>
+
+      <section class="hero" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">Regresion lineal</p>
+          <h1 id="page-title">Predictor de emisiones de CO2</h1>
+          <p class="lede">
+            Captura las caracteristicas del vehiculo y estima sus emisiones en gramos por kilometro.
+          </p>
+        </div>
+        <div class="metric-strip" aria-label="Metricas del modelo">
+          <div>
+            <span>R2 KFold</span>
+            <strong>{{ "%.3f"|format(metrics.cv_r2_mean or 0) }}</strong>
+          </div>
+          <div>
+            <span>MAE KFold</span>
+            <strong>{{ "%.2f"|format(metrics.cv_mae_mean or 0) }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace" aria-label="Formulario de prediccion">
+        <form class="predictor" method="post" novalidate>
+          <div class="form-header">
+            <span>Datos del vehiculo</span>
+            <strong>Entrada del modelo</strong>
+          </div>
+
+          <div class="field-grid">
+            {% for field in fields %}
+              <label class="field" for="{{ field }}">
+                <span class="field-label">{{ labels[field] }}</span>
+                <div class="input-wrap">
+                  <input
+                    id="{{ field }}"
+                    name="{{ field }}"
+                    type="number"
+                    min="0"
+                    step="{{ '1' if field == 'CYLINDERS' else '0.1' }}"
+                    value="{{ values.get(field, '') }}"
+                    placeholder="{{ values.get(field, '') }}"
+                    required
+                  >
+                  <span class="unit">{{ units[field] }}</span>
+                </div>
+                <small class="hint">{{ help_text[field] }}</small>
+                {% if errors.get(field) %}
+                  <small class="error">{{ errors[field] }}</small>
+                {% endif %}
+              </label>
+            {% endfor %}
+          </div>
+
+          <button type="submit">Calcular emisiones</button>
+        </form>
+
+        <aside class="result" aria-live="polite">
+          <div
+            class="gauge"
+            aria-hidden="true"
+            data-min="{{ gauge.min }}"
+            data-max="{{ gauge.max }}"
+            style="--gauge-angle: {{ gauge.angle }}deg;"
+          >
+            <span></span>
+          </div>
+          <div class="result-copy">
+            <span>Prediccion estimada</span>
+            {% if prediction is not none %}
+              <strong>{{ prediction }}</strong>
+              <small>g/km de CO2</small>
+            {% else %}
+              <strong>--</strong>
+              <small>Completa el formulario</small>
+            {% endif %}
+            <p class="gauge-readout">
+              Consumo {{ gauge.level|lower }}:
+              <b data-gauge-value>{{ gauge.consumption }}</b>
+              L/100 km
+            </p>
+          </div>
+        </aside>
+      </section>
+    </main>
+    <script>
+      const consumptionInput = document.querySelector("#FUELCONSUMPTION_COMB");
+      const gauge = document.querySelector(".gauge");
+      const gaugeValue = document.querySelector("[data-gauge-value]");
+      const gaugeReadout = document.querySelector(".gauge-readout");
+
+      function updateGauge() {
+        if (!consumptionInput || !gauge || !gaugeValue || !gaugeReadout) return;
+
+        const min = Number(gauge.dataset.min);
+        const max = Number(gauge.dataset.max);
+        const value = Number(consumptionInput.value || 0);
+        const ratio = Math.min(Math.max((value - min) / (max - min), 0), 1);
+        const angle = -105 + ratio * 210;
+        const level = value <= 8 ? "bajo" : value <= 12 ? "moderado" : "alto";
+
+        gauge.style.setProperty("--gauge-angle", `${angle}deg`);
+        gaugeValue.textContent = value.toFixed(1);
+        gaugeReadout.firstChild.textContent = `Consumo ${level}: `;
+      }
+
+      consumptionInput?.addEventListener("input", updateGauge);
+    </script>
+  </body>
+</html>
